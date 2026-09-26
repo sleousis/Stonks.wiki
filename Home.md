@@ -7,8 +7,8 @@ Trading is simulated by default; an Alpaca paper account is opt-in.
 ```mermaid
 flowchart LR
   C[Collect<br/>market data] --> R[Research<br/>backtest + lab]
-  R --> A[Approve<br/>register, promote]
-  A --> T[Trade<br/>daily tick]
+  R --> A[Approve<br/>shadow, go-live, promote]
+  A --> T[Trade<br/>daily tick per portfolio]
   T --> W[Watch<br/>health, P&L, alerts]
   W -. learn .-> R
 ```
@@ -17,9 +17,11 @@ flowchart LR
 |-------|--------------|--------------|
 | Collect | Pull prices and fundamentals into the lake | `stonks ingest prices` |
 | Research | Tune a strategy and run survival tests | `stonks lab run` |
-| Approve | Register in shadow, then a human promotes | `stonks registry promote` |
-| Trade | Rank, decide, apply risk limits, place orders | `stonks tick` |
-| Watch | Check freshness, P&L and alerts | `stonks health`, `stonks pnl` |
+| Approve | Register in shadow, pass go-live, a human promotes | `stonks golive check`, `stonks registry promote` |
+| Trade | Score, build each portfolio, apply risk limits, place orders | `stonks tick` |
+| Watch | Check freshness, P&L and alerts | `stonks health`, `stonks pnl`, `stonks report` |
+
+The built-in scheduler runs the daily loop for you. See [Scheduling and Backups](Scheduling-and-Backups).
 
 ## Pages
 
@@ -30,15 +32,18 @@ flowchart LR
 **Concepts**
 - [Architecture](Architecture)
 - [Data and Storage](Data-and-Storage)
-- [Strategies](Strategies)
+- [Strategies](Strategies) and [Book Strategies](Book-Strategies)
 - [Lab and Validation](Lab-and-Validation)
 - [Backtesting](Backtesting)
+- [Accounts and Modes](Accounts-and-Modes)
 
 **Using Stonks**
 - [Strategy Studio](Strategy-Studio)
 - [Trading Tick](Trading-Tick)
 - [Risk and Go-Live](Risk-and-Go-Live)
 - [Operations](Operations)
+- [Scheduling and Backups](Scheduling-and-Backups)
+- [Deploy](Deploy)
 - [API and MCP](API-and-MCP)
 - [Web Console](Web-Console)
 

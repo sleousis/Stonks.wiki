@@ -1,40 +1,40 @@
 # How It Works
 
-Five stages, each a separate command. All state lives in two local database files, so any step can be rerun.
+Five stages. Each is a command, and the scheduler can run the daily ones for you. All state lives in local files (a DuckDB lake, a SQLite state DB, strategy artifacts), so any step can be rerun.
 
 ```mermaid
 flowchart LR
-  V[(Vendors<br/>EODHD, Yahoo)] -->|ingest| L[(Lake<br/>DuckDB)]
-  L --> LAB[Lab<br/>tune, test]
+  V[(Vendors<br/>EODHD, Yahoo, DefiLlama)] -->|ingest + quality checks| L[(Lake<br/>DuckDB)]
+  L --> LAB[Lab<br/>tune, survival tests]
   LAB -->|pass| REG[(Registry<br/>shadow)]
-  REG -->|human promotes| ACT[active]
+  REG -->|go-live + human promotes| ACT[active]
   ACT --> TICK[Daily tick]
   L --> TICK
-  TICK --> B[Broker<br/>simulated or Alpaca paper]
+  TICK --> B[Broker<br/>simulated or Alpaca]
   TICK --> S[(State<br/>SQLite)]
-  S --> W[health, pnl, report]
+  S --> W[health, pnl, report, alerts]
 ```
 
 ## 1. Collect
 
-`stonks ingest ...` pulls prices, fundamentals, metadata and macro data from a data source and writes them into the lake. Writes are upserts (insert or update), so rerunning is safe. One bad ticker is logged and skipped. See [Data and Storage](Data-and-Storage).
+`stonks ingest ...` pulls prices, fundamentals, metadata, macro and DeFi TVL data and writes them into the lake. Bars are checked first: impossible rows are quarantined, odd ones raise warnings. Writes are upserts, so reruns are safe. One bad ticker is logged and skipped. See [Data and Storage](Data-and-Storage).
 
 ## 2. Research
 
-`stonks lab run <strategy>` splits history into a train and a validation window. It tunes parameters on train, then runs survival tests (checks that try to break the strategy) on data it has not seen. The verdict is `pass` only if every test passes. See [Lab and Validation](Lab-and-Validation).
+`stonks lab run <strategy>` splits history into train and validation windows (with an optional embargo between them). It tunes on train, then runs survival tests on data the tuner never saw. The verdict is `pass` only if every gating test passes. Every trial is recorded. See [Lab and Validation](Lab-and-Validation).
 
 ## 3. Approve
 
-A passing strategy can be registered. It always lands in `shadow`: it is evaluated every tick on a virtual portfolio but never trades. A human runs `stonks registry promote <id>` to make it `active`. `stonks golive check <id>` helps decide. See [Risk and Go-Live](Risk-and-Go-Live).
+A passing strategy can be registered. It always lands in `shadow`: it trades a virtual portfolio every tick but never real money. `stonks golive check <id>` judges that paper record. `stonks registry promote <id>` makes it `active`, and needs a passing go-live check or `--override --reason`. See [Risk and Go-Live](Risk-and-Go-Live).
 
 ## 4. Trade
 
-`stonks tick` runs once a day. Active strategies score every ticker, the top-ranked strategy decides orders, the risk layer clips them, and the broker fills them. The portfolio is snapshotted. See [Trading Tick](Trading-Tick).
+`stonks tick` runs once a day. Every active strategy scores the universe once. Then each portfolio book turns those signals into target positions, the risk rules clip them, and the book's broker fills them. Snapshots, attribution and notifications follow. See [Trading Tick](Trading-Tick).
 
 ## 5. Watch
 
-`stonks health` checks data freshness and stuck runs. `stonks pnl` shows daily profit and loss. `stonks report` writes an HTML report. Alerts go to logs or a webhook. See [Operations](Operations).
+`stonks health` checks data freshness and stuck runs. `stonks pnl` shows daily profit and loss. `stonks report` writes an HTML report or a backtest tear sheet. Alerts go to the log, the alerts table and a webhook. See [Operations](Operations).
 
 ## Other ways in
 
-The same services are exposed as a REST API (`stonks serve`) and an MCP server for Claude (`stonks mcp`). A web console is being built. See [API and MCP](API-and-MCP).
+The same services are exposed as a REST API (`stonks serve`), an MCP server for Claude (`stonks mcp`) and the Angular web console. See [API and MCP](API-and-MCP) and [Web Console](Web-Console).

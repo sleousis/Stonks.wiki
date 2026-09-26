@@ -1,45 +1,41 @@
 # Trading Tick
 
-A tick is one run of the trading loop, normally once a day after the close. Each tick is a fresh process; all state is in the databases.
+A tick is one run of the trading loop, normally once a day after the close. Each tick is a fresh run; all state is in the databases.
 
 ```mermaid
-sequenceDiagram
-  participant C as stonks tick
-  participant B as Broker
-  participant R as Ranker
-  participant S as Winning strategy
-  participant K as Risk layer
-  participant DB as State
-  opt broker is Alpaca
-    C->>B: reconcile open orders and fills
+flowchart TD
+  CA[Apply splits and dividends<br/>since the last snapshot] --> SIG
+  SIG[1. Signal phase<br/>each active strategy scores the universe once] --> BK
+  subgraph BK[2. Portfolio phase, per book]
+    C[Constructor<br/>signals to target book] --> R[Risk rules<br/>clip or drop]
+    R --> B[Broker<br/>sells, then buys]
+    B --> L[Orders, fills, snapshot,<br/>position attribution]
   end
-  C->>B: read portfolio (Alpaca) or load last snapshot
-  C->>R: rank active strategies x universe
-  R-->>C: picks sorted by expected return
-  C->>S: decide(picks, portfolio, prices)
-  S-->>C: proposed orders
-  C->>K: clip or drop orders
-  K-->>C: allowed orders
-  C->>B: place sells, then buys
-  C->>DB: orders, fills, portfolio snapshot
-  C->>C: evaluate shadow strategies
+  BK --> MB[3. Model books<br/>shadow strategies on virtual portfolios]
+  MB --> H[Tick hooks]
 ```
 
 ## Steps
 
-1. **Reconcile** (Alpaca only): sync order statuses and fills from the broker, then read the portfolio from the account. The simulated broker loads the last snapshot instead (the first tick starts with `initial_cash`).
-2. **Rank**: every active strategy scores every universe ticker. Scores above `threshold` are sorted, best first.
-3. **Decide**: the strategy with the top pick decides, using its own picks. Buys priced off stale closes (older than `max_price_staleness_days`) are dropped.
-4. **Risk limits**: the risk layer clips or drops orders. See [Risk and Go-Live](Risk-and-Go-Live).
-5. **Place**: sells first, then buys re-checked against the post-sell portfolio. A failed sell never funds a buy.
-6. **Snapshot**: cash, positions and value are saved to `portfolio_snapshots`.
-7. **Shadow**: shadow strategies run on their own virtual portfolios.
+1. **Corporate actions**: splits and cash dividends since the last snapshot are applied to the stored portfolio, once per event.
+2. **Signal phase**: every active strategy scores every universe ticker it applies to. Scores above `threshold` are its picks. The instance that scored is the one that decides.
+3. **Portfolio phase**: each book runs the construction pipeline: keep the book's strategies, normalise signals, run the constructor, turn targets into orders, drop buys with stale prices (older than `max_price_staleness_days`), apply the risk rules. Then the broker fills them and the ledger, snapshot and position attribution are written in one transaction.
+4. **Model books**: shadow strategies run on their own virtual portfolios.
+5. **Hooks**: registered tick hooks run, and their output joins the tick summary. The notification hook only logs for now; the tick does not queue user notifications yet.
+
+## Books and constructors
+
+A book is one portfolio with its strategies, constructor, risk policy and broker.
+
+- Today `stonks tick` (CLI and API) runs one book: the default portfolio `pf_default` over every active strategy, with the `single_winner` constructor. The strategy with the best pick decides, using its own `decide`. If nothing ranks but positions are held, their owner still decides with no picks, so exits happen.
+- One book per user portfolio, built from subscriptions (see [Accounts and Modes](Accounts-and-Modes)), exists in the tick code but is not wired to the CLI or API yet.
+- Other constructors (`equal_weight_top_n`, `inverse_vol`, `vol_target`, `atr_parity`) diff target weights against the book with a no-trade buffer. The pipeline and a backtest config (`BacktestConfig.construction`, which the lab and API do not set yet) can use them; choosing one for the live tick (`[production.construction]` or a portfolio row) is not wired yet. The book strategies already size themselves this way inside their own `decide`.
 
 ## Commands
 
 ```bash
 uv run stonks tick                              # trade today (UTC)
-uv run stonks tick --dry-run                    # rank and log, no orders, no snapshots
+uv run stonks tick --dry-run                    # score and log, no orders, no snapshots
 uv run stonks tick --as-of 2026-09-25 --dry-run # inspect a past day
 uv run stonks tick --tickers AAPL.US,MSFT.US    # override [production].universe
 uv run stonks tick --asset-class crypto         # only crypto tickers of the universe
@@ -47,29 +43,23 @@ uv run stonks tick --asset-class crypto         # only crypto tickers of the uni
 
 A real (non-dry-run) tick for a date before the latest snapshot is refused.
 
-## Exits when nothing ranks
-
-If no pick clears the threshold but you hold positions, the strategy that owns them still runs `decide` with no picks. That is how momentum drop-outs and regime risk-off exits happen. A flat book with no picks is a `noop`.
-
 ## Idempotent order ids
 
-Each order's `client_id` is `<as_of>:<strategy_id>:<ticker>:<side>`. Rerunning a crashed tick for the same day produces the same ids, and orders already recorded are skipped. Safe to rerun.
+The default portfolio's order ids read `<as_of>:<strategy_id>:<ticker>:<side>`; other portfolios add the portfolio id. Rerunning a crashed tick for the same day produces the same ids, and orders already recorded are skipped. Safe to rerun.
 
-## Shadow mode
+## Shadow mode (model books)
 
-Strategies in `shadow` are ranked each tick but never traded. Each gets a virtual portfolio seeded with `initial_cash`. Results go to `shadow_decisions` and `shadow_portfolio_snapshots`. Compare with `stonks pnl --strategy <id>`. Turn off with `[production] shadow_enabled = false`.
+Strategies in `shadow` are scored each tick but never traded. Each gets a virtual portfolio seeded with `initial_cash`, always on a simulated broker, through the same risk policy. Results go to `shadow_decisions` and `shadow_portfolio_snapshots`. Compare with `stonks pnl --strategy <id>`. Turn off with `[production] shadow_enabled = false`.
 
 ## Brokers
 
 | `[brokers] kind` | What happens |
 |------------------|--------------|
 | `simulated` (default) | Fills in memory at the latest close, using `[backtest.costs]`. No keys needed. |
-| `alpaca` (opt-in) | Sends orders to Alpaca. Paper account by default. Keys from `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` in env only. |
+| `alpaca` (opt-in) | The default portfolio trades at Alpaca. Paper account by default. Keys from `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` in env only. |
 
-With Alpaca, each order is saved as `pending` before it is sent, so a crash never loses a submitted order. Fills are booked only through reconciliation.
-
-Real money needs both `paper = false` and `allow_live = true` under `[brokers.alpaca]`. Both default to safe values.
+With Alpaca the tick reconciles open orders first, reads the portfolio from the account, saves each order as `pending` before sending it, and books fills only through reconciliation. Real money needs both `paper = false` and `allow_live = true` under `[brokers.alpaca]`.
 
 ## Tick status
 
-`ok`, `partial` (some order failed at the broker), `error` (the tick raised), or `noop`. Errors and partials send an alert. See [Operations](Operations).
+`ok`, `partial` (some order or book failed), `error` (the tick raised), or `noop`. Errors, partials and broker rejections send an alert. See [Operations](Operations).

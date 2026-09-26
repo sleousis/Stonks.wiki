@@ -33,9 +33,11 @@ It also serves the built web console from `web/dist` when present.
 
 | Prefix | For |
 |--------|-----|
-| `/api/health` | Liveness and health report |
+| `/api/health` | Liveness probe and health report |
+| `/api/auth` | Token check |
+| `/api/alerts` | Alerts feed |
 | `/api/portfolio`, `/api/pnl` | Current portfolio, snapshots, P&L |
-| `/api/strategies` | List, detail, promote, shadow, retire |
+| `/api/strategies` | List, detail, promote, shadow, retire, go-live checks, P&L |
 | `/api/shadow` | Shadow decisions and virtual P&L |
 | `/api/market` | Instruments, bars, data coverage |
 | `/api/ingest` | Ingest runs; start an ingest |
@@ -47,7 +49,9 @@ It also serves the built web console from `web/dist` when present.
 | `/api/risk`, `/api/brokers`, `/api/sources` | Risk policy, broker info, data sources |
 | `/api/jobs` | Background jobs |
 
-The OpenAPI contract is in `web/openapi.json`.
+The OpenAPI contract is in `web/openapi.json`. Every route is listed on [API Reference](API-Reference) and in the [Swagger UI](https://sleousis.github.io/Stonks/rest.html).
+
+Not yet in the API: users and login, subscriptions, broker connections, push subscriptions and metrics. Those are CLI or service only for now (see [Accounts and Modes](Accounts-and-Modes)).
 
 ## Background jobs and live progress
 
@@ -81,9 +85,11 @@ Claude Desktop (`claude_desktop_config.json`):
 
 | Kind | Tools |
 |------|-------|
-| Read | `health`, `get_portfolio`, `list_strategies`, `get_strategy`, `get_bars`, `list_orders`, `list_ticks`, `get_catalog`, `list_jobs`, `wait_for_job`, ... |
-| Jobs | `run_backtest`, `run_lab`, `run_ingest` |
-| Guarded writes | `promote_strategy`, `shadow_strategy`, `retire_strategy`, `run_tick` |
+| Read | portfolio, P&L, strategies, reports, bars, orders, ticks, catalog, jobs, health, ... |
+| Jobs | backtests, lab runs, ingest |
+| Guarded writes | promote, shadow, retire, tick, Studio drafts |
+
+The full, generated list is on [MCP Tools](MCP-Tools).
 
 ## MCP safety
 

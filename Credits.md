@@ -25,6 +25,7 @@ Ports of [github.com/neurotrader888](https://github.com/neurotrader888). Each is
 | TimeSeriesReversibility | MIT | `feature_regime_filter` |
 | TradeDependenceRunsTest | MIT | `feature_regime_filter`, `last_trade_filter` |
 | TrendlineBreakoutMetaLabel | MIT | `trendline_meta_label` |
+| TVLIndicator | MIT | `tvl_deviation` |
 | IntramarketDifference | **none** | `intramarket_difference`, rebuilt from its algorithm description only; no code read |
 
 ## Trading books
@@ -78,6 +79,8 @@ Reading list for roadmap Phase 7, studied from legal sources only (open-access e
 
 Plus the Axon "100 books" series, deduplicated against the above.
 
+The synthesis is `docs/principles.md` and the backlog `docs/research/book-lessons.md` in the repo. Strategies built from the books: [Book Strategies](Book-Strategies).
+
 ## Libraries
 
 | Library | Used for |
@@ -92,7 +95,14 @@ Plus the Axon "100 books" series, deduplicated against the above.
 | yfinance | Yahoo source (behind `DataSource`) |
 | alpaca-py | Alpaca broker (behind `Broker`) |
 | scikit-learn | ML strategies (behind classifier and clusterer seams) |
+| SciPy | Statistics (PSR, deflated Sharpe, bootstrap, HAC) |
+| exchange-calendars | Market calendars (behind `scheduling.calendar`) |
+| cryptography | Encryption of stored broker credentials |
+| pywebpush | Web Push notifications (behind a notification channel) |
+| filelock | Store and scheduler locks |
 | FastAPI, Uvicorn | REST API |
 | mcp | MCP server (official Python SDK) |
 | httpx2 | HTTP client for MCP and tests |
 | pytest, pytest-xdist, ruff, uv | Tests, lint, packaging |
+| Angular | The web console |
+| Docker, Caddy, Tailscale, restic, Terraform | Deployment |

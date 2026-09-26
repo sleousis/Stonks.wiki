@@ -1,14 +1,14 @@
 # Strategy Studio
 
 Build a strategy from rules, with no code. Test it, register it, then switch it on or off.
-The backend is done and served by the REST API under `/api/studio`. The visual builder in the [Web Console](Web-Console) is being built.
+The backend is served by the REST API under `/api/studio`, and the Studio page of the [Web Console](Web-Console) is its visual builder.
 
 ```mermaid
 stateDiagram-v2
   [*] --> draft: create
   draft --> draft: edit, validate, backtest, lab run
   draft --> shadow: register
-  shadow --> active: enable
+  shadow --> active: enable (go-live gate)
   active --> shadow: disable
 ```
 
@@ -37,7 +37,7 @@ A draft holds a JSON spec run by `RuleStrategy` (catalog id `rule_based`). Examp
 }
 ```
 
-- **Indicators**: `close`, `volume`, `sma`, `ema`, `rsi`, `roc`, `zscore`, `atr`, `donchian_high`, `donchian_low`.
+- **Indicators**: `close`, `volume`, `sma`, `ema`, `rsi`, `roc` (or `trailing_return`), `zscore`, `atr`, `donchian_high`, `donchian_low`.
 - **Operators**: `<`, `<=`, `>`, `>=`, `crosses_above`, `crosses_below`.
 - **Logic**: combine conditions with `all`, `any`, `not`.
 - **Sizing**: equal weight across up to `max_positions`.
@@ -54,6 +54,8 @@ A draft holds a JSON spec run by `RuleStrategy` (catalog id `rule_based`). Examp
 | Lab run with survival tests (job) | `POST /api/studio/drafts/{id}/lab-runs` |
 | Register (lands in `shadow`) | `POST /api/studio/drafts/{id}/register` |
 | Enable (`active`) / disable (`shadow`) | `POST /api/studio/drafts/{id}/enable` or `/disable` |
+
+Enable uses the same go-live gate as a promotion: it is refused unless the go-live check passes, or you send `override` with a `reason` of at least 20 characters. The JSON schema of a spec is at `GET /api/studio/schema`.
 
 Writes need the API token. See [API and MCP](API-and-MCP).
 

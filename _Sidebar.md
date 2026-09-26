@@ -8,14 +8,18 @@
 - [Architecture](Architecture)
 - [Data and Storage](Data-and-Storage)
 - [Strategies](Strategies)
+- [Book Strategies](Book-Strategies)
 - [Lab and Validation](Lab-and-Validation)
 - [Backtesting](Backtesting)
+- [Accounts and Modes](Accounts-and-Modes)
 
 **Using Stonks**
 - [Strategy Studio](Strategy-Studio)
 - [Trading Tick](Trading-Tick)
 - [Risk and Go-Live](Risk-and-Go-Live)
 - [Operations](Operations)
+- [Scheduling and Backups](Scheduling-and-Backups)
+- [Deploy](Deploy)
 - [API and MCP](API-and-MCP)
 - [Web Console](Web-Console)
 
