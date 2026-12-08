@@ -1435,14 +1435,14 @@ A backtest against its benchmark (``backtest.benchmark.BenchmarkStats``). Ratios
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `conversation_id` | string \| null | no |  |
-| `file` | string | yes |  |
+| `file` | binary | yes |  |
 
 ### Body_uploadAssistantVideoFrames
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `conversation_id` | string \| null | no |  |
-| `frames` | list[string] | yes |  |
+| `frames` | list[binary] | yes |  |
 | `meta` | string | yes |  |
 
 ### BorrowCheckSettings
@@ -7812,6 +7812,7 @@ How big a screen is before any metric is read, and how to run it.
 | `min_adv` | number \| null | no |  |
 | `min_price` | number \| null | no |  |
 | `sectors` | list[string] \| null | no |  |
+| `security_types` | list["common_stock" \| "preferred_stock" \| "adr" \| "etf" \| "fund" \| "other"] \| null | no |  |
 | `sort_by` | string \| null | no |  |
 | `universe_id` | string \| null | no |  |
 
